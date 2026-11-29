@@ -172,6 +172,9 @@ pub struct ProgressTrack {
     /// 這條進度要跟哪一條比對（存對方的 track id）；空字串＝不比對。
     #[serde(default)]
     pub linked_track_id: String,
+    /// 比對方式：label（逐格名稱）／count（只比數量）／percent（比百分比）
+    #[serde(default)]
+    pub link_mode: String,
 }
 
 /// 一個科目的進度看板（多條進度條）。

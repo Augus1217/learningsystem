@@ -1,6 +1,6 @@
 // 插件載入器。M1 載入出廠插件；M2 加本地資料夾載入與權限對話框。
 
-const BUILTIN_ORDER = ['exams', 'subjects', 'notebook'];
+const BUILTIN_ORDER = ['exams', 'subjects', 'notebook', 'progress'];
 
 export async function loadPlugins(core) {
   const loaded = [];

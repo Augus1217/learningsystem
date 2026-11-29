@@ -1659,3 +1659,40 @@ input[type="radio"]:checked { animation: checkPop 0.28s cubic-bezier(0.2, 1.3, 0
   font-family: inherit; font-size: var(--fs-sm);
 }
 .image-viewer-inner img { cursor: zoom-out; }
+
+
+/* ---------- v2 進度插件：科目 accordion／選單／落後 ---------- */
+.pg-list { display: flex; flex-direction: column; gap: var(--sp-3); }
+.pg-subject { padding: 0; overflow: hidden; margin-bottom: 0; }
+.pg-subject-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; }
+.pg-subject-toggle {
+  flex: 1; display: flex; align-items: center; gap: 8px;
+  background: none; border: none; padding: 0; text-align: left;
+  font-family: inherit; font-size: var(--fs-md); font-weight: 700; color: var(--ink);
+  cursor: pointer;
+}
+.pg-caret { color: var(--faint); font-size: 11px; width: 12px; }
+.pg-subject-total { font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.pg-subject-actions { display: flex; align-items: center; gap: 4px; }
+.pg-subject-body { padding: 0 18px 16px; border-top: 1px solid var(--border); }
+.pg-empty { padding: 16px 0 4px; }
+.pg-folder-body { padding-left: 12px; border-left: 2px solid var(--border); margin-left: 2px; }
+.pg-add-row { margin-top: 10px; }
+.pg-flat-folder { color: var(--muted); }
+.pg-flat-sep { color: var(--faint); margin: 0 5px; }
+.pg-lag { color: var(--warning); font-size: var(--fs-xs); margin: 4px 0 0; }
+.pg-preview { margin-top: 10px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--r-md); }
+.ctx-menu {
+  position: fixed; z-index: 500; min-width: 168px; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--shadow-md);
+}
+.ctx-menu button {
+  display: block; width: 100%; text-align: left;
+  padding: 8px 10px; border: none; border-radius: 6px;
+  background: none; font-family: inherit; font-size: var(--fs-sm);
+  color: var(--text); cursor: pointer;
+}
+.ctx-menu button:hover { background: var(--surface-2); }
+.ctx-menu button.danger { color: var(--danger); }
+.ctx-menu button.danger:hover { background: var(--danger-soft); }

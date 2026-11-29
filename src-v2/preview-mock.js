@@ -81,7 +81,55 @@
         tasks: [{ id: uid(), text: '數學分式練習 10 題', done: false }],
         actual_text: '', updated_at: now(),
       }],
-      progress_board: { subjects: [] },
+      progress_board: {
+        subjects: [
+          {
+            subject_id: byName('數學'),
+            folders: ['學校', '作業'],
+            tracks: [
+              {
+                id: uid(), name: '課本', folder: '學校',
+                cells: [
+                  { id: uid(), label: '3-2 利用十字交乘法因式分解', done: true, done_at: now() },
+                  { id: uid(), label: '4-1 因式分解解一元二次方程式', done: true, done_at: now() },
+                  { id: uid(), label: '4-2 配方法解一元二次方程式', done: false, done_at: '' },
+                  { id: uid(), label: '4-3 應用問題', done: false, done_at: '' },
+                  { id: uid(), label: '5 統計資料處理', done: false, done_at: '' },
+                ],
+                children: [], linked_track_id: '', link_mode: 'label',
+              },
+              {
+                id: uid(), name: '習作', folder: '作業',
+                cells: [
+                  { id: uid(), label: '3-2 利用十字交乘法因式分解', done: true, done_at: now() },
+                  { id: uid(), label: '4-1 因式分解解一元二次方程式', done: false, done_at: '' },
+                  { id: uid(), label: '4-2 配方法解一元二次方程式', done: false, done_at: '' },
+                ],
+                children: [], linked_track_id: '', link_mode: 'label',
+              },
+              {
+                id: uid(), name: '講義', folder: '作業',
+                cells: [
+                  { id: uid(), label: '4-1 例題 1-5', done: false, done_at: '' },
+                  { id: uid(), label: '4-2 例題 1-3', done: false, done_at: '' },
+                ],
+                children: [], linked_track_id: '', link_mode: 'label',
+              },
+            ],
+          },
+          {
+            subject_id: byName('國文'),
+            folders: ['學校'],
+            tracks: [
+              {
+                id: uid(), name: '課本', folder: '學校',
+                cells: [{ id: uid(), label: 'L7 張釋之執法', done: false, done_at: '' }],
+                children: [], linked_track_id: '', link_mode: 'label',
+              },
+            ],
+          },
+        ],
+      },
       class_logs: [], textbooks: [], weakness_reports: [], drills: [],
       profile: {
         grade: '國二',
