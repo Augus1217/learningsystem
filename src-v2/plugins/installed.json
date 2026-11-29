@@ -1,0 +1,3 @@
+{
+  "plugins": ["exams", "subjects", "notebook", "progress", "review", "calendar", "stats"]
+}
