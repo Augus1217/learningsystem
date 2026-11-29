@@ -1,6 +1,10 @@
-// v2 瀏覽器預覽用的假後端。桌機（Tauri）不會載入這支。
+// v2 瀏覽器預覽用的假後端。桌機（Tauri）不會啟用。
 // localStorage 持久化；?fresh=1 清掉假資料、?onboarding=1 重新看引導。
 (function () {
+  const isLocalPreview =
+    location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  if (window.__TAURI__ || !isLocalPreview) return;
+
   const KEY_DATA = 'ls2-mock-data';
   const KEY_AI = 'ls2-mock-ai';
   const params = new URLSearchParams(location.search);

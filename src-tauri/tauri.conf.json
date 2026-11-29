@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.learningsystem.desktop",
   "build": {
-    "frontendDist": "../src"
+    "frontendDist": "../src-v2"
   },
   "app": {
     "withGlobalTauri": true,
