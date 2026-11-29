@@ -1,0 +1,13 @@
+# Rust / Tauri
+/src-tauri/target/
+/src-tauri/gen/schemas/
+
+# 專案內產物（截圖、測試腳本輸出）
+/target/
+
+# Node
+node_modules/
+
+# 其他
+*.log
+.DS_Store

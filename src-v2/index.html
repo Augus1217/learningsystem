@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>學習系統 v2</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="exam-dates.js"></script>
+  <script src="preview-mock.js"></script>
+  <script type="module" src="core/main.js"></script>
+</head>
+<body>
+  <div id="app">
+    <nav class="sidebar">
+      <div class="brand">學習系統</div>
+      <div id="nav-items" class="nav-list"></div>
+      <div class="sidebar-footer" id="nav-footer"></div>
+    </nav>
+    <div class="main-col">
+      <div id="slot-topbar" class="topbar-slot"></div>
+      <main id="view-root" class="main"></main>
+    </div>
+  </div>
+
+  <div id="modal-host" hidden></div>
+  <div id="toast-host"></div>
+
+  <noscript>需要 JavaScript。</noscript>
+</body>
+</html>

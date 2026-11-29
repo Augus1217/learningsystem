@@ -1,0 +1,12 @@
+{
+  "name": "learningsystem",
+  "version": "0.1.0",
+  "private": true,
+  "description": "從段考到學測的錯題與弱點學習系統（Tauri）",
+  "scripts": {
+    "start": "cargo tauri dev",
+    "debug": "cargo tauri build --debug --no-bundle && ./src-tauri/target/debug/learningsystem",
+    "build": "cargo tauri build",
+    "test": "cd src-tauri && cargo test --lib"
+  }
+}

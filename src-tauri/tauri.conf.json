@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "學習系統",
+  "version": "0.1.0",
+  "identifier": "com.learningsystem.desktop",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "學習系統",
+        "width": 1100,
+        "height": 750,
+        "minWidth": 800,
+        "minHeight": 600,
+        "maximized": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb",
+      "appimage"
+    ],
+    "icon": [
+      "icons/icon.png"
+    ],
+    "category": "Education",
+    "shortDescription": "從段考到學測的錯題與弱點學習系統",
+    "longDescription": "錯題登錄（文字＋AI OCR）、AI 答案比對、重做測驗、行事曆日記、課本 PDF 弱點分析與出題。",
+    "publisher": "Augus",
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "poppler-utils"
+        ]
+      }
+    }
+  }
+}
