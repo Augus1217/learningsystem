@@ -79,7 +79,11 @@
       diary_entries: [{
         date: dateOffset(0),
         tasks: [{ id: uid(), text: '數學分式練習 10 題', done: false }],
-        actual_text: '', updated_at: now(),
+        time_blocks: [
+          { id: uid(), start: '19:00', end: '20:30', text: '數學 3-2', subject_id: byName('數學'), track_id: '', cell_id: '' },
+          { id: uid(), start: '21:15', end: '21:55', text: '國文預習', subject_id: byName('國文'), track_id: '', cell_id: '' },
+        ],
+        actual_text: '今天讀了分式，卡在配方法。', updated_at: now(),
       }],
       progress_board: {
         subjects: [

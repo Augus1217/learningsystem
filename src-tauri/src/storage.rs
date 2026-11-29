@@ -625,6 +625,7 @@ mod tests {
                 plan_text: String::new(),
                 actual_text: "讀了分式".into(),
                 tasks: vec![],
+                time_blocks: vec![],
                 updated_at: "2026-11-24T20:00:00Z".into(),
             }],
             ..Default::default()

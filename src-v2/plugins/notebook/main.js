@@ -64,6 +64,7 @@ function mountView(container, core) {
     <header class="view-header">
       <h1>記事本</h1>
       <div class="view-actions">
+        <button class="btn" id="nb-review">開始重做</button>
         <button class="btn primary" id="nb-add">＋ 新增記事</button>
       </div>
     </header>
@@ -93,6 +94,9 @@ function mountView(container, core) {
   container.querySelector('#nb-tag').onchange = e => { filters.tag = e.target.value; renderList(container.querySelector('#nb-list'), core); };
 
   container.querySelector('#nb-add').onclick = () => openEditor(core);
+  container.querySelector('#nb-review').onclick = () => {
+    if (!core.startMode('review')) core.ui.toast('複習插件沒有啟用');
+  };
   renderList(container.querySelector('#nb-list'), core);
 }
 

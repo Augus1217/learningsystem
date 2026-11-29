@@ -133,7 +133,29 @@ pub struct DiaryEntry {
     pub actual_text: String,
     /// 任務清單（可勾完成）。
     pub tasks: Vec<DiaryTask>,
+    /// 時間軸：當天實際做了哪些時段。
+    #[serde(default)]
+    pub time_blocks: Vec<TimeBlock>,
     pub updated_at: String,
+}
+
+/// 時間軸的一個時段（例：19:00–20:30 數學 3-2）。
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct TimeBlock {
+    pub id: String,
+    /// HH:MM
+    pub start: String,
+    /// HH:MM
+    pub end: String,
+    #[serde(default)]
+    pub text: String,
+    /// 選填：連結到進度格子，用來算每科時數。
+    #[serde(default)]
+    pub subject_id: String,
+    #[serde(default)]
+    pub track_id: String,
+    #[serde(default)]
+    pub cell_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

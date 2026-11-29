@@ -114,6 +114,7 @@ const registry = {
   views: new Map(),
   slots: new Map(),
   settingsSections: [],
+  modes: new Map(),
 };
 
 /** 檢查插件宣告的權限（M1：揭露制，全部放行；M2 加對話框） */
@@ -130,6 +131,7 @@ const register = {
     registry.slots.get(name).push(def);
   },
   settingsSection(def) { registry.settingsSections.push(def); },
+  mode(id, def) { registry.modes.set(id, def); },
 };
 
 // ---------- 儲存（每插件自己的空間） ----------
@@ -252,6 +254,34 @@ function switchView(view) {
   else root.innerHTML = '<p class="empty">這個畫面不存在。</p>';
 }
 
+/// 全頁模式：插件註冊後，其他插件可用 core.startMode('review') 啟動。
+function startMode(id, opts = {}) {
+  const def = registry.modes.get(id);
+  if (!def) return false;
+  const host = document.getElementById('modal-host');
+  if (!host) return false;
+  host.hidden = false;
+  const wrap = document.createElement('div');
+  wrap.className = 'mode-backdrop';
+  host.appendChild(wrap);
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    try { def.stop?.(); } catch (e) { console.error(e); }
+    wrap.remove();
+    if (!host.childElementCount) host.hidden = true;
+  };
+  try {
+    def.start(wrap, opts, close);
+  } catch (e) {
+    console.error(`模式 ${id} 啟動失敗`, e);
+    close();
+    return false;
+  }
+  return true;
+}
+
 function renderShell() {
   const navBox = document.getElementById('nav-items');
   const footBox = document.getElementById('nav-footer');
@@ -294,6 +324,8 @@ export const core = {
   storage,
   registry,
   register,
+  registerMode: register.mode,
+  startMode,
   registerNav: register.nav,
   registerView: register.view,
   registerSlot: register.slot,
