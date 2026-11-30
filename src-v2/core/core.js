@@ -187,6 +187,8 @@ const ui = (() => {
 
   function confirm(message, { okText = '確定', danger = false } = {}) {
     return new Promise(resolve => {
+      let settled = false;
+      const finish = v => { if (settled) return; settled = true; resolve(v); };
       const el = document.createElement('div');
       el.innerHTML = `
         <div class="modal-body"><p>${esc(message)}</p></div>
@@ -194,14 +196,16 @@ const ui = (() => {
           <button class="btn" data-cancel>取消</button>
           <button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(okText)}</button>
         </div>`;
-      const m = modal(el, { small: true, onClose: () => resolve(false) });
+      const m = modal(el, { small: true, onClose: () => finish(false) });
       el.querySelector('[data-cancel]').onclick = () => m.close();
-      el.querySelector('[data-ok]').onclick = () => { m.close(); resolve(true); };
+      el.querySelector('[data-ok]').onclick = () => { finish(true); m.close(); };
     });
   }
 
   function prompt_(message, value = '') {
     return new Promise(resolve => {
+      let settled = false;
+      const finish = v => { if (settled) return; settled = true; resolve(v); };
       const el = document.createElement('div');
       el.innerHTML = `
         <div class="modal-body">
@@ -212,10 +216,10 @@ const ui = (() => {
           <button class="btn" data-cancel>取消</button>
           <button class="btn primary" data-ok>確定</button>
         </div>`;
-      const m = modal(el, { small: true, onClose: () => resolve(null) });
+      const m = modal(el, { small: true, onClose: () => finish(null) });
       const input = el.querySelector('.prompt-input');
       input.focus(); input.select();
-      const ok = () => { const v = input.value; m.close(); resolve(v); };
+      const ok = () => { const v = input.value; finish(v); m.close(); };
       el.querySelector('[data-ok]').onclick = ok;
       input.onkeydown = e => { if (e.key === 'Enter') ok(); };
     });

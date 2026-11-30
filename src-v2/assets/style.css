@@ -1758,3 +1758,26 @@ input[type="radio"]:checked { animation: checkPop 0.28s cubic-bezier(0.2, 1.3, 0
 .tl-dash { color: var(--faint); }
 .tl-add select { width: 100%; }
 .day-total { margin-top: 8px; font-size: var(--fs-xs); color: var(--muted); }
+
+
+/* ---------- 進度格子：⋯ 選單／拖曳 ---------- */
+.pg-more {
+  display: none;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.pgcell:hover .pg-more { display: inline; }
+.pg-more:hover { color: var(--brand); }
+.pgcell.dragging { opacity: 0.4; }
+.pgcell.drop-target { outline: 2px dashed var(--brand); outline-offset: 1px; }
+.pg-cells.drop-target {
+  outline: 2px dashed var(--brand);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+@media (hover: none) {
+  .pg-more { display: inline; opacity: 0.55; }
+}

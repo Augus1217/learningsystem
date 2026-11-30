@@ -211,7 +211,7 @@ function render() {
   root.innerHTML = `
     <header class="view-header">
       <h1>進度</h1>
-      <span class="hint">點科目展開；拖曳進度條名稱可排序。</span>
+      <span class="hint">點科目展開；進度條與格子都可以拖曳排序。</span>
     </header>
     <div class="pg-list">
       ${subjects.map(sub => subjectHtml(core, sub, sub.id === openId)).join('')}
@@ -337,15 +337,7 @@ function trackHtml(core, sub, block, t, opts = {}) {
     </div>
     ${lag ? `<p class="pg-lag">${esc(lagText(lag))}</p>` : ''}`;
 
-  const cells = `
-    <div class="pg-cells">
-      ${(t.cells || []).map(c => `
-        <button class="pgcell ${c.done ? 'done' : ''}" data-cell="${esc(c.id)}" data-track="${esc(t.id)}">
-          <span class="pg-label">${c.done ? '✓ ' : ''}${esc(c.label)}</span>
-          <span class="pg-x" data-del-cell="${esc(c.id)}" data-track="${esc(t.id)}">✕</span>
-        </button>`).join('')}
-      <input class="pgcell-input" data-new-cell="${esc(t.id)}" placeholder="＋ 新增格子（可貼多行）">
-    </div>`;
+  const cells = cellsHtml(t);
 
   const children = hasChildren ? `
     <div class="pg-sub-box">
@@ -359,7 +351,7 @@ function trackHtml(core, sub, block, t, opts = {}) {
               <span class="pg-count">${cs.done}/${cs.total}</span>
               <button class="task-del" data-track-menu="${esc(child.id)}" title="更多">⋯</button>
             </summary>
-            ${cellsFor(child)}
+            ${cellsHtml(child)}
           </details>`;
       }).join('')}
     </div>` : '';
@@ -371,17 +363,23 @@ function trackHtml(core, sub, block, t, opts = {}) {
       ${hasChildren && !(t.cells || []).length ? '' : cells}
     </div>`;
 
-  function cellsFor(child) {
-    return `
-      <div class="pg-cells">
-        ${(child.cells || []).map(c => `
-          <button class="pgcell ${c.done ? 'done' : ''}" data-cell="${esc(c.id)}" data-track="${esc(child.id)}">
-            <span class="pg-label">${c.done ? '✓ ' : ''}${esc(c.label)}</span>
-            <span class="pg-x" data-del-cell="${esc(c.id)}" data-track="${esc(child.id)}">✕</span>
-          </button>`).join('')}
-        <input class="pgcell-input" data-new-cell="${esc(child.id)}" placeholder="＋ 新增格子（可貼多行）">
-      </div>`;
-  }
+}
+
+function cellHtml(c, trackId) {
+  return `
+    <button class="pgcell ${c.done ? 'done' : ''}" data-cell="${esc(c.id)}" data-track="${esc(trackId)}"
+            draggable="true" title="點一下勾選；拖曳可排序">
+      <span class="pg-label">${c.done ? '✓ ' : ''}${esc(c.label)}</span>
+      <span class="pg-more" data-cell-menu="${esc(c.id)}" data-track="${esc(trackId)}" title="更多">⋯</span>
+    </button>`;
+}
+
+function cellsHtml(track) {
+  return `
+    <div class="pg-cells" data-cell-zone="${esc(track.id)}">
+      ${(track.cells || []).map(c => cellHtml(c, track.id)).join('')}
+      <input class="pgcell-input" data-new-cell="${esc(track.id)}" placeholder="＋ 新增格子（可貼多行）">
+    </div>`;
 }
 
 // ---------- 事件 ----------
@@ -468,7 +466,7 @@ function bind(root, core) {
 
   // 格子勾選
   root.querySelectorAll('[data-cell]').forEach(btn => btn.onclick = async (e) => {
-    if (e.target.closest('[data-del-cell]')) return;
+    if (e.target.closest('[data-cell-menu]')) return;
     const subj = btn.closest('[data-subject]').dataset.subject;
     const block = blockFor(core, subj);
     const found = findTrack(block, btn.dataset.track);
@@ -481,16 +479,25 @@ function bind(root, core) {
     render();
   });
 
-  root.querySelectorAll('[data-del-cell]').forEach(x => x.onclick = async (e) => {
+  root.querySelectorAll('[data-cell-menu]').forEach(btn => btn.onclick = (e) => {
+    e.preventDefault();
     e.stopPropagation();
-    const subj = x.closest('[data-subject]').dataset.subject;
+    const subj = btn.closest('[data-subject]').dataset.subject;
     const block = blockFor(core, subj);
-    const found = findTrack(block, x.dataset.track);
+    const found = findTrack(block, btn.dataset.track);
     if (!found) return;
-    if (!(await core.ui.confirm('刪除這個格子？', { danger: true, okText: '刪除' }))) return;
-    found.track.cells = found.track.cells.filter(c => c.id !== x.dataset.delCell);
-    await save(core);
-    render();
+    const cells = found.track.cells || [];
+    const idx = cells.findIndex(c => c.id === btn.dataset.cellMenu);
+    if (idx < 0) return;
+    const cell = cells[idx];
+    const items = [
+      { label: '重新命名', onClick: () => renameCell(core, subj, found.track.id, cell.id) },
+      { label: '複製', onClick: () => copyCell(core, subj, found.track.id, cell.id) },
+    ];
+    if (idx > 0) items.push({ label: '上移', onClick: () => moveCell(core, subj, found.track.id, cell.id, -1) });
+    if (idx < cells.length - 1) items.push({ label: '下移', onClick: () => moveCell(core, subj, found.track.id, cell.id, 1) });
+    items.push({ label: '刪除', danger: true, onClick: () => deleteCell(core, subj, found.track.id, cell.id) });
+    openMenu(btn, items);
   });
 
   // 新增格子：Enter；支援多行、逗號、頓號
@@ -512,6 +519,7 @@ function bind(root, core) {
   });
 
   bindDrag(root, core);
+  bindCellDrag(root, core);
 }
 
 // ---------- 拖曳排序 ----------
@@ -578,6 +586,80 @@ function bindDrag(root, core) {
     track.folder = '';
     block.tracks.push(track);
   }));
+}
+
+function bindCellDrag(root, core) {
+  let drag = null;
+
+  const clear = () => {
+    root.querySelectorAll('.pgcell.dragging, .pgcell.drop-target, .pg-cells.drop-target')
+      .forEach(x => x.classList.remove('dragging', 'drop-target'));
+    drag = null;
+  };
+
+  root.querySelectorAll('.pgcell[draggable="true"]').forEach(cell => {
+    cell.addEventListener('dragstart', e => {
+      drag = { id: cell.dataset.cell, trackId: cell.dataset.track };
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', drag.id);
+      cell.classList.add('dragging');
+    });
+    cell.addEventListener('dragend', clear);
+    cell.addEventListener('dragover', e => {
+      if (!drag || drag.trackId !== cell.dataset.track || drag.id === cell.dataset.cell) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      cell.classList.add('drop-target');
+    });
+    cell.addEventListener('dragleave', () => cell.classList.remove('drop-target'));
+    cell.addEventListener('drop', async e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!drag || drag.trackId !== cell.dataset.track || drag.id === cell.dataset.cell) { clear(); return; }
+      const subj = cell.closest('[data-subject]').dataset.subject;
+      const block = blockFor(core, subj);
+      const found = findTrack(block, drag.trackId);
+      if (!found) { clear(); return; }
+      const cells = found.track.cells || [];
+      const from = cells.findIndex(c => c.id === drag.id);
+      const to = cells.findIndex(c => c.id === cell.dataset.cell);
+      if (from < 0 || to < 0) { clear(); return; }
+      const [moved] = cells.splice(from, 1);
+      cells.splice(from < to ? to - 1 : to, 0, moved);
+      clear();
+      await save(core);
+      render();
+    });
+  });
+
+  root.querySelectorAll('[data-cell-zone]').forEach(zone => {
+    zone.addEventListener('dragover', e => {
+      if (!drag || drag.trackId !== zone.dataset.cellZone) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      zone.classList.add('drop-target');
+    });
+    zone.addEventListener('dragleave', e => {
+      if (e.relatedTarget && zone.contains(e.relatedTarget)) return;
+      zone.classList.remove('drop-target');
+    });
+    zone.addEventListener('drop', async e => {
+      e.preventDefault();
+      if (!drag || drag.trackId !== zone.dataset.cellZone) { clear(); return; }
+      const subj = zone.closest('[data-subject]').dataset.subject;
+      const block = blockFor(core, subj);
+      const found = findTrack(block, drag.trackId);
+      if (!found) { clear(); return; }
+      const cells = found.track.cells || [];
+      const from = cells.findIndex(c => c.id === drag.id);
+      if (from < 0) { clear(); return; }
+      const [moved] = cells.splice(from, 1);
+      cells.push(moved);
+      clear();
+      await save(core);
+      render();
+    });
+  });
 }
 
 // ---------- 動作 ----------
@@ -731,6 +813,55 @@ async function deleteTrack(core, subjectId, trackId) {
     `刪除「${found.track.name}」與它的 ${n} 個格子？`,
     { danger: true, okText: '刪除' }))) return;
   found.siblings.splice(found.index, 1);
+  await save(core);
+  render();
+}
+
+async function renameCell(core, subjectId, trackId, cellId) {
+  const block = blockFor(core, subjectId);
+  const found = findTrack(block, trackId);
+  const cell = found?.track.cells?.find(c => c.id === cellId);
+  if (!cell) return;
+  const label = await core.ui.prompt('格子名稱：', cell.label);
+  if (label === null || !label.trim()) return;
+  cell.label = label.trim();
+  await save(core);
+  render();
+}
+
+async function copyCell(core, subjectId, trackId, cellId) {
+  const block = blockFor(core, subjectId);
+  const found = findTrack(block, trackId);
+  const cells = found?.track.cells || [];
+  const i = cells.findIndex(c => c.id === cellId);
+  if (i < 0) return;
+  const copy = { ...cells[i], id: uuid(), label: `${cells[i].label}（副本）`, done: false, done_at: '' };
+  cells.splice(i + 1, 0, copy);
+  await save(core);
+  core.ui.toast('已複製格子');
+  render();
+}
+
+async function moveCell(core, subjectId, trackId, cellId, delta) {
+  const block = blockFor(core, subjectId);
+  const found = findTrack(block, trackId);
+  const cells = found?.track.cells || [];
+  const i = cells.findIndex(c => c.id === cellId);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= cells.length) return;
+  [cells[i], cells[j]] = [cells[j], cells[i]];
+  await save(core);
+  render();
+}
+
+async function deleteCell(core, subjectId, trackId, cellId) {
+  const block = blockFor(core, subjectId);
+  const found = findTrack(block, trackId);
+  const cells = found?.track.cells || [];
+  const i = cells.findIndex(c => c.id === cellId);
+  if (i < 0) return;
+  if (!(await core.ui.confirm(`刪除格子「${cells[i].label}」？`, { danger: true, okText: '刪除' }))) return;
+  cells.splice(i, 1);
   await save(core);
   render();
 }
