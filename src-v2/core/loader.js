@@ -36,5 +36,40 @@ export async function loadPlugins(core) {
       else core.plugins.set(id, { manifest: { id, label: id, version: '?', permissions: [] }, enabled: false, error: String(e) });
     }
   }
+  await loadMarketPlugins(core);
   core.hooks.emit('plugins.loaded', loaded);
+}
+
+/// 從 localStorage 載入市場安裝的單檔插件（code 存在 ls2:market:<id>）。
+async function loadMarketPlugins(core) {
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('ls2:market:')) keys.push(k);
+  }
+  for (const key of keys) {
+    const id = key.slice('ls2:market:'.length);
+    if (core.plugins.has(id)) continue; // 內建優先
+    let rec;
+    try { rec = JSON.parse(localStorage.getItem(key)); } catch { continue; }
+    if (!rec?.code || !rec?.manifest) continue;
+
+    const enabled = core.enabledFor(id);
+    core.plugins.set(id, { manifest: rec.manifest, enabled, error: null, market: true });
+    if (!enabled) continue;
+
+    try {
+      const url = URL.createObjectURL(new Blob([rec.code], { type: 'text/javascript' }));
+      const mod = await import(url);
+      URL.revokeObjectURL(url);
+      const m = mod.manifest || rec.manifest;
+      core.plugins.set(id, { manifest: m, enabled, error: null, market: true });
+      if (!core.checkPermissions(id, m.permissions)) continue;
+      mod.activate(core);
+    } catch (e) {
+      console.error(`市場插件 ${id} 載入失敗：`, e);
+      const prev = core.plugins.get(id);
+      if (prev) prev.error = String(e);
+    }
+  }
 }

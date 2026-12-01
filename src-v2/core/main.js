@@ -3,6 +3,7 @@
 import { core } from './core.js';
 import { loadPlugins } from './loader.js';
 import { registerSettings } from './settings.js';
+import { registerMarketplace } from './marketplace.js';
 
 async function boot() {
   let loadError = null;
@@ -14,6 +15,7 @@ async function boot() {
   }
 
   registerSettings(core);
+  registerMarketplace(core);
   await loadPlugins(core);
   core.renderShell();
   core.hooks.emit('app.ready');

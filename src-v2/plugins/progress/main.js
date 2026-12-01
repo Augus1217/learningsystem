@@ -218,6 +218,11 @@ export function activate(core) {
     order: 30,
     mount: (el) => mountContentPacks(el, core),
   });
+  core.registerContentApplier('progress', async (pack) => {
+    await applyPack(core, pack);
+    core.storage('progress').set('lastPack', `${pack.name || '內容包'} ${pack.version || ''}`.trim());
+    core.switchView('progress');
+  });
 }
 
 function mount(root, core) {

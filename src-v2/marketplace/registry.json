@@ -1,0 +1,26 @@
+{
+  "name": "學習系統官方插件",
+  "plugins": [
+    {
+      "id": "daily-quote",
+      "name": "每日一句",
+      "version": "1.0.0",
+      "description": "在側邊欄加一個「每日一句」頁面，每天換一句話。",
+      "kind": "code",
+      "permissions": [
+        "data:read"
+      ],
+      "entry": "./plugins/daily-quote.js"
+    },
+    {
+      "id": "math-g8-3",
+      "name": "八上三段進度包（數學）",
+      "version": "1.0.0",
+      "description": "純資料：數學的學校／作業／複習進度，套用後直接長出格子。",
+      "kind": "content",
+      "applies": "progress",
+      "permissions": [],
+      "pack": "./content/math-g8-3.json"
+    }
+  ]
+}

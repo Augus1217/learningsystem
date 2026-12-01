@@ -1786,3 +1786,26 @@ input[type="radio"]:checked { animation: checkPop 0.28s cubic-bezier(0.2, 1.3, 0
 }
 .plugin-row .badge { margin-left: 6px; }
 .plugin-row .meta { margin-top: 3px; }
+
+
+/* ---------- 插件頁／marketplace ---------- */
+.market-registry { display: flex; gap: 8px; margin-bottom: 8px; }
+.market-registry input { flex: 1; min-width: 0; }
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.market-card {
+  display: flex; flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--surface-2);
+}
+.market-card h4 {
+  display: flex; align-items: center; gap: 6px;
+  font-size: var(--fs-md); margin-bottom: 4px;
+}
+.market-card .meta { margin: 2px 0; }
+.market-actions { margin-top: auto; padding-top: 10px; display: flex; gap: 8px; align-items: center; }

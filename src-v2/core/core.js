@@ -110,6 +110,8 @@ const data = {
 
 // ---------- 註冊機制 ----------
 
+const contentAppliers = new Map();
+
 const registry = {
   nav: [],
   views: new Map(),
@@ -134,6 +136,16 @@ const register = {
   settingsSection(def) { registry.settingsSections.push(def); },
   mode(id, def) { registry.modes.set(id, def); },
 };
+
+function registerContentApplier(applies, fn) {
+  contentAppliers.set(applies, fn);
+}
+
+async function applyContentPack(pack) {
+  const fn = contentAppliers.get(pack?.applies);
+  if (!fn) throw new Error(`沒有插件能套用「${pack?.applies || '未知'}」內容包`);
+  return fn(pack);
+}
 
 // ---------- 儲存（每插件自己的空間） ----------
 
@@ -359,6 +371,8 @@ export const core = {
   register,
   registerMode: register.mode,
   startMode,
+  registerContentApplier,
+  applyContentPack,
   registerNav: register.nav,
   registerView: register.view,
   registerSlot: register.slot,
