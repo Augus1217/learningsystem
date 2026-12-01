@@ -104,6 +104,7 @@ const data = {
   pickSave: () => invoke('pick_save_json'),
   pickOpen: () => invoke('pick_open_json'),
   previewImport: path => invoke('preview_import', { path }),
+  readTextFile: path => invoke('read_text_file', { path }),
   listOllamaModels: baseUrl => invoke('list_ollama_models', { baseUrl }),
 };
 

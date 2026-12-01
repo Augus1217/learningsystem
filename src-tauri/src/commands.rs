@@ -27,6 +27,16 @@ pub fn export_data(path: String) -> Result<(), String> {
     storage::export_to(&path)
 }
 
+/// 讀取使用者選取的文字檔（內容包用）；上限 2 MB。
+#[tauri::command]
+pub fn read_text_file(path: String) -> Result<String, String> {
+    let meta = std::fs::metadata(&path).map_err(|e| format!("讀取檔案失敗: {e}"))?;
+    if meta.len() > 2 * 1024 * 1024 {
+        return Err("檔案太大（內容包上限 2 MB）".to_string());
+    }
+    std::fs::read_to_string(&path).map_err(|e| format!("讀取檔案失敗: {e}"))
+}
+
 /// v2：匯出時一併帶上插件 storage（前端從 localStorage 收集）。
 #[tauri::command]
 pub fn export_data_with_plugins(

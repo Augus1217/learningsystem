@@ -152,6 +152,50 @@
     };
   }
 
+  const MOCK_PACK = {
+    name: '八上三段進度包（數學）',
+    version: '1.0.0',
+    kind: 'content',
+    applies: 'progress',
+    content: {
+      subject: '數學',
+      folders: [
+        {
+          name: '學校',
+          tracks: [{
+            name: '課本',
+            cells: [
+              '3-1 乘法公式',
+              '3-2 利用十字交乘法因式分解',
+              '4-1 因式分解解一元二次方程式',
+              '4-2 配方法解一元二次方程式',
+              '4-3 應用問題',
+              '5 統計資料處理',
+            ],
+          }],
+        },
+        {
+          name: '作業',
+          tracks: [{
+            name: '習作',
+            cells: [
+              '3-1 乘法公式',
+              '3-2 利用十字交乘法因式分解',
+              '4-1 因式分解解一元二次方程式',
+            ],
+          }],
+        },
+        {
+          name: '複習',
+          tracks: [{
+            name: '複習卷',
+            cells: ['複習卷 1', '複習卷 2'],
+          }],
+        },
+      ],
+    },
+  };
+
   function defaultAi() {
     return {
       providers: [{
@@ -239,8 +283,15 @@
             textbooks: 0, images_inline: 0, data_bytes: JSON.stringify(data).length,
             portable: false, env_override: false,
           });
-        case 'pick_save_json': case 'pick_open_json': case 'pick_pdf':
+        case 'pick_save_json': case 'pick_pdf':
           return respond(null);
+        case 'pick_open_json':
+          return respond('mock://content-pack');
+        case 'read_text_file':
+          if (args.path === 'mock://content-pack') {
+            return respond(JSON.stringify(MOCK_PACK));
+          }
+          return Promise.reject(new Error('預覽模式沒有這個檔案'));
         case 'preview_import': case 'import_data': case 'export_data':
           return Promise.reject(new Error('瀏覽器預覽不支援匯出／匯入'));
         case 'list_ollama_models':

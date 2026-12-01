@@ -212,6 +212,12 @@ export function activate(core) {
     mount: root => mount(root, core),
     unmount: () => { currentRoot = null; currentCore = null; },
   });
+  core.registerSettingsSection({
+    id: 'content-packs',
+    title: '內容包',
+    order: 30,
+    mount: (el) => mountContentPacks(el, core),
+  });
 }
 
 function mount(root, core) {
@@ -962,4 +968,160 @@ function openLinkPanel(core, subjectId, trackId) {
     m.close();
     render();
   };
+}
+
+// ---------- 內容包（純資料） ----------
+
+function validatePack(pack) {
+  if (!pack || typeof pack !== 'object') throw new Error('內容包格式錯誤');
+  if (pack.kind !== 'content') throw new Error('這不是內容包（kind 不是 content）');
+  if (pack.applies !== 'progress') throw new Error('這個內容包不是給進度用的');
+  const content = pack.content;
+  if (!content || typeof content.subject !== 'string' || !content.subject.trim()) {
+    throw new Error('內容包缺少科目名稱');
+  }
+  if (!Array.isArray(content.folders) && !Array.isArray(content.tracks)) {
+    throw new Error('內容包沒有資料夾或進度條');
+  }
+}
+
+function packFolders(pack) {
+  const out = [];
+  (pack.content.folders || []).forEach(f => {
+    if (!f || !f.name) return;
+    out.push({ name: String(f.name).trim(), tracks: Array.isArray(f.tracks) ? f.tracks : [] });
+  });
+  if (Array.isArray(pack.content.tracks)) {
+    out.push({ name: '', tracks: pack.content.tracks });
+  }
+  return out;
+}
+
+function cellLabel(c) {
+  if (typeof c === 'string') return c.trim();
+  if (c && typeof c.label === 'string') return c.label.trim();
+  return '';
+}
+
+function planPack(core, pack) {
+  const subjectName = pack.content.subject.trim();
+  const subject = (core.state.data.subjects || [])
+    .find(s => s.name.trim() === subjectName) || null;
+  const block = subject ? blockFor(core, subject.id) : null;
+  let folders = 0, tracks = 0, cells = 0;
+
+  for (const folder of packFolders(pack)) {
+    if (folder.name && (!block || !block.folders.includes(folder.name))) folders++;
+    for (const track of folder.tracks) {
+      const name = String(track?.name || '').trim();
+      if (!name) continue;
+      const existing = block?.tracks.find(t =>
+        (t.folder || '') === folder.name && t.name === name);
+      if (!existing) tracks++;
+      for (const c of (track.cells || [])) {
+        const label = cellLabel(c);
+        if (!label) continue;
+        if (!existing || !existing.cells.some(x => x.label === label)) cells++;
+      }
+    }
+  }
+  return { subject, folders, tracks, cells };
+}
+
+async function mountContentPacks(el, core) {
+  const last = core.storage('progress').get('lastPack', '');
+  el.innerHTML = `
+    <p class="hint">內容包是純資料、不含程式。套用後只新增缺少的資料夾／進度條／格子；<b>已勾的格子不會被改</b>，可以重複套用。</p>
+    <div class="row-actions">
+      <button class="btn primary" data-import-pack>匯入內容包…</button>
+      <span class="hint" data-pack-status>${last ? `上次套用：${esc(last)}` : ''}</span>
+    </div>`;
+  el.querySelector('[data-import-pack]').onclick = () => importContentPack(core, el);
+}
+
+async function importContentPack(core, el) {
+  const status = el.querySelector('[data-pack-status]');
+  let path;
+  try {
+    path = await core.data.pickOpen();
+  } catch (e) {
+    core.ui.toast('開啟檔案失敗：' + e);
+    return;
+  }
+  if (!path) return;
+
+  let raw;
+  try {
+    raw = await core.data.readTextFile(path);
+  } catch (e) {
+    core.ui.toast(String(e));
+    return;
+  }
+
+  let pack;
+  try {
+    pack = JSON.parse(raw);
+    validatePack(pack);
+  } catch (e) {
+    core.ui.toast(e.message || '內容包格式錯誤');
+    return;
+  }
+
+  const plan = planPack(core, pack);
+  const total = plan.folders + plan.tracks + plan.cells;
+  if (!total) {
+    core.ui.toast('這個內容包已經套用過，沒有新東西');
+    return;
+  }
+
+  const subjectLine = plan.subject
+    ? `科目：${pack.content.subject}（已存在）`
+    : `科目：${pack.content.subject}（不存在，套用時會建立）`;
+  const msg = [
+    subjectLine,
+    `新增 資料夾 ${plan.folders}、進度條 ${plan.tracks}、格子 ${plan.cells}`,
+    '',
+    '要套用嗎？',
+  ].join('\n');
+
+  if (!(await core.ui.confirm(msg, { okText: '套用' }))) return;
+
+  await applyPack(core, pack);
+  if (status) status.textContent = `上次套用：${pack.name || '內容包'} ${pack.version || ''}`.trim();
+  core.ui.toast('內容包已套用');
+  core.switchView('progress');
+}
+
+async function applyPack(core, pack) {
+  const subjectName = pack.content.subject.trim();
+  let subject = (core.state.data.subjects || [])
+    .find(s => s.name.trim() === subjectName);
+  if (!subject) {
+    const d = await core.data.addSubject(subjectName);
+    subject = d.subjects.find(s => s.name.trim() === subjectName);
+  }
+  if (!subject) throw new Error('建立科目失敗');
+
+  const block = blockFor(core, subject.id, true);
+  for (const folder of packFolders(pack)) {
+    if (folder.name && !block.folders.includes(folder.name)) block.folders.push(folder.name);
+    for (const track of folder.tracks) {
+      const name = String(track?.name || '').trim();
+      if (!name) continue;
+      let t = block.tracks.find(x => (x.folder || '') === folder.name && x.name === name);
+      if (!t) {
+        t = newTrack(name, folder.name);
+        block.tracks.push(t);
+      }
+      for (const c of (track.cells || [])) {
+        const label = cellLabel(c);
+        if (!label || t.cells.some(x => x.label === label)) continue;
+        t.cells.push({ id: uuid(), label, done: false, done_at: '' });
+      }
+    }
+  }
+
+  await core.data.saveAll();
+  core.storage('progress').set('open', subject.id);
+  core.storage('progress').set('lastPack', `${pack.name || '內容包'} ${pack.version || ''}`.trim());
 }
