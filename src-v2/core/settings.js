@@ -291,6 +291,7 @@ async function bindData(card, core) {
         pv.exported_at ? `匯出時間：${pv.exported_at}` : '',
         `錯題 ${pv.questions} 筆 · 日記 ${pv.diary} 筆 · 科目 ${pv.subjects} 個`,
         pv.has_ai_settings ? '含 AI 供應商設定（不含 API Key）' : '不含 AI 設定',
+        pv.plugin_count ? `插件資料 ${pv.plugin_count} 項` : '',
         '',
         '匯入會覆蓋目前的資料（覆蓋前自動備份）。確定？',
       ].filter(Boolean);
@@ -298,6 +299,12 @@ async function bindData(card, core) {
       const sum = await core.data.importFrom(path);
       await core.data.load();
       core.hooks.emit('data.changed', { cmd: 'import_data' });
+      if (sum.plugins) {
+        core.importPluginStorage(sum.plugins);
+        core.ui.toast('已還原插件資料，重新載入…');
+        setTimeout(() => location.reload(), 800);
+        return;
+      }
       core.switchView('settings');
       core.ui.toast(`匯入完成：錯題 ${sum.questions} 筆`);
     } catch (e) { core.ui.toast('匯入失敗：' + e); }

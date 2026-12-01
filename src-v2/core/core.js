@@ -99,7 +99,7 @@ const data = {
   grade: ({ question, correct, mine, images }) =>
     invoke('grade_answer', { settings: state.ai, question, correct, mine, images }),
   storageInfo: () => invoke('storage_info'),
-  exportTo: path => invoke('export_data', { path }),
+  exportTo: path => invoke('export_data_with_plugins', { path, plugins: exportPluginStorage() }),
   importFrom: path => invoke('import_data', { path }),
   pickSave: () => invoke('pick_save_json'),
   pickOpen: () => invoke('pick_open_json'),
@@ -135,6 +135,32 @@ const register = {
 };
 
 // ---------- 儲存（每插件自己的空間） ----------
+
+function exportPluginStorage() {
+  const out = {};
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('ls2:') && !k.startsWith('ls2-mock-')) keys.push(k);
+  }
+  keys.forEach(k => { out[k] = localStorage.getItem(k); });
+  return out;
+}
+
+function importPluginStorage(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('ls2:') && !k.startsWith('ls2-mock-')) keys.push(k);
+  }
+  keys.forEach(k => localStorage.removeItem(k));
+  Object.entries(obj).forEach(([k, v]) => {
+    if (k.startsWith('ls2:') && !k.startsWith('ls2-mock-') && typeof v === 'string') {
+      localStorage.setItem(k, v);
+    }
+  });
+}
 
 function storage(pluginId) {
   const key = k => `ls2:${pluginId}:${k}`;
@@ -326,6 +352,8 @@ export const core = {
   data,
   ui,
   storage,
+  exportPluginStorage,
+  importPluginStorage,
   registry,
   register,
   registerMode: register.mode,

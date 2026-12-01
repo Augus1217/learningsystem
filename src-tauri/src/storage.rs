@@ -320,6 +320,9 @@ pub struct BackupEnvelope {
     pub data: AppData,
     #[serde(default)]
     pub ai_settings: Option<AiSettings>,
+    /// 插件自己的 localStorage 內容（key → JSON 字串）。舊備份沒有這個欄位。
+    #[serde(default)]
+    pub plugins: Option<serde_json::Value>,
 }
 
 fn hostname() -> String {
@@ -344,6 +347,14 @@ fn strip_keys(mut settings: AiSettings) -> AiSettings {
 
 /// 匯出資料到指定路徑（含 AI 供應商設定，但不含 API Key）。
 pub fn export_to(path: &str) -> Result<(), String> {
+    export_to_with_plugins(path, None)
+}
+
+/// 匯出資料＋插件 storage。
+pub fn export_to_with_plugins(
+    path: &str,
+    plugins: Option<serde_json::Value>,
+) -> Result<(), String> {
     let data = load()?;
     let ai_settings = crate::ai::load_settings().ok().map(strip_keys);
     let envelope = BackupEnvelope {
@@ -357,6 +368,7 @@ pub fn export_to(path: &str) -> Result<(), String> {
         },
         data,
         ai_settings,
+        plugins,
     };
     let raw = serde_json::to_string_pretty(&envelope)
         .map_err(|e| format!("序列化匯出資料失敗: {e}"))?;
@@ -383,6 +395,11 @@ pub struct ImportPreview {
     pub has_ai_settings: bool,
     pub ai_providers: usize,
     pub grade: String,
+    /// 備份裡有幾個插件 storage key（只給預覽顯示）。
+    #[serde(default)]
+    pub plugin_count: usize,
+    #[serde(default)]
+    pub has_plugins: bool,
     pub warnings: Vec<String>,
 }
 
@@ -391,12 +408,16 @@ pub struct ImportSummary {
     #[serde(flatten)]
     pub preview: ImportPreview,
     pub backup_path: String,
+    /// 插件 storage 的內容，前端負責寫回 localStorage。
+    #[serde(default)]
+    pub plugins: Option<serde_json::Value>,
 }
 
 #[derive(Debug)]
 struct ParsedImport {
     data: AppData,
     ai_settings: Option<AiSettings>,
+    plugins: Option<serde_json::Value>,
     preview: ImportPreview,
 }
 
@@ -407,7 +428,7 @@ fn parse_import(raw: &str) -> Result<ParsedImport, String> {
     let mut warnings: Vec<String> = Vec::new();
     let is_backup = value.get("kind").and_then(|k| k.as_str()) == Some(BACKUP_KIND);
 
-    let (data, ai_settings, kind, format, app_version, exported_at, source) = if is_backup {
+    let (data, ai_settings, plugins, kind, format, app_version, exported_at, source) = if is_backup {
         let env: BackupEnvelope = serde_json::from_value(value)
             .map_err(|e| format!("備份檔格式錯誤: {e}"))?;
         if env.format > BACKUP_FORMAT {
@@ -419,6 +440,7 @@ fn parse_import(raw: &str) -> Result<ParsedImport, String> {
         (
             env.data,
             env.ai_settings,
+            env.plugins,
             "backup".to_string(),
             env.format,
             env.app_version,
@@ -448,6 +470,7 @@ fn parse_import(raw: &str) -> Result<ParsedImport, String> {
         (
             data,
             None,
+            None,
             "legacy".to_string(),
             1,
             String::new(),
@@ -467,6 +490,11 @@ fn parse_import(raw: &str) -> Result<ParsedImport, String> {
         .as_ref()
         .map(|s| s.providers.len())
         .unwrap_or(0);
+    let plugin_count = plugins
+        .as_ref()
+        .and_then(|v| v.as_object())
+        .map(|o| o.len())
+        .unwrap_or(0);
 
     let preview = ImportPreview {
         kind,
@@ -484,12 +512,15 @@ fn parse_import(raw: &str) -> Result<ParsedImport, String> {
         has_ai_settings: ai_settings.is_some(),
         ai_providers,
         grade: data.profile.grade.clone().unwrap_or_default(),
+        plugin_count,
+        has_plugins: plugin_count > 0,
         warnings,
     };
 
     Ok(ParsedImport {
         data,
         ai_settings,
+        plugins,
         preview,
     })
 }
@@ -523,6 +554,7 @@ pub fn import_from(path: &str) -> Result<ImportSummary, String> {
     Ok(ImportSummary {
         preview: parsed.preview,
         backup_path: backup_path.to_string_lossy().to_string(),
+        plugins: parsed.plugins,
     })
 }
 
@@ -664,6 +696,7 @@ mod tests {
             },
             data: sample_data(),
             ai_settings: None,
+            plugins: None,
         })
         .unwrap();
         let parsed = parse_import(&raw).unwrap();
@@ -898,6 +931,37 @@ mod tests {
         let ai = crate::ai::load_settings().unwrap();
         assert_eq!(ai.providers.len(), 1);
         assert!(ai.providers[0].api_keys.is_empty());
+        std::env::remove_var("LEARNINGSYSTEM_HOME");
+    }
+
+    #[test]
+    fn export_with_plugins_roundtrips() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+        let src = temp_root("plugins-src");
+        std::env::set_var("LEARNINGSYSTEM_HOME", &src);
+        save(&sample_data()).unwrap();
+
+        let plugins = serde_json::json!({
+            "ls2:stats:foo": "{\"n\":1}",
+            "ls2:plugins": "{\"enabled:stats\":false}"
+        });
+        let out = src.join("backup.json");
+        export_to_with_plugins(out.to_str().unwrap(), Some(plugins)).unwrap();
+        let raw = fs::read_to_string(&out).unwrap();
+        assert!(raw.contains("ls2:stats:foo"), "插件 storage 應寫進備份");
+
+        let pv = preview_import(out.to_str().unwrap()).unwrap();
+        assert_eq!(pv.plugin_count, 2);
+        assert!(pv.has_plugins);
+        std::env::remove_var("LEARNINGSYSTEM_HOME");
+
+        let dst = temp_root("plugins-dst");
+        std::env::set_var("LEARNINGSYSTEM_HOME", &dst);
+        let summary = import_from(out.to_str().unwrap()).unwrap();
+        let got = summary.plugins.expect("匯入摘要應帶回插件 storage");
+        assert_eq!(got["ls2:stats:foo"], "{\"n\":1}");
+        assert_eq!(got["ls2:plugins"], "{\"enabled:stats\":false}");
         std::env::remove_var("LEARNINGSYSTEM_HOME");
     }
 }

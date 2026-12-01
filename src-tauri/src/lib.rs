@@ -16,6 +16,7 @@ pub fn run() {
             commands::get_data,
             commands::save_data,
             commands::export_data,
+            commands::export_data_with_plugins,
             commands::preview_import,
             commands::import_data,
             commands::current_data_path,

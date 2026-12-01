@@ -27,6 +27,15 @@ pub fn export_data(path: String) -> Result<(), String> {
     storage::export_to(&path)
 }
 
+/// v2：匯出時一併帶上插件 storage（前端從 localStorage 收集）。
+#[tauri::command]
+pub fn export_data_with_plugins(
+    path: String,
+    plugins: Option<serde_json::Value>,
+) -> Result<(), String> {
+    storage::export_to_with_plugins(&path, plugins)
+}
+
 /// 匯入前先看內容（不動資料），讓使用者確認要覆蓋什麼。
 #[tauri::command]
 pub fn preview_import(path: String) -> Result<storage::ImportPreview, String> {
