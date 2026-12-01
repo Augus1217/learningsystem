@@ -50,8 +50,43 @@ async function renderSettings(root, core) {
     try { sec.mount(mountEl, core); } catch (e) { console.error(`設定區塊 ${sec.title}`, e); }
   }
 
-  // ---------- AI ----------
+  // ---------- 插件管理 ----------
   const aiBox = root.querySelector('#settings-core');
+  const plugins = [...core.plugins.entries()]
+    .map(([id, info]) => ({ id, ...info.manifest, enabled: info.enabled, error: info.error }))
+    .sort((a, b) => (Number(!!b.builtin) - Number(!!a.builtin))
+      || String(a.label || a.id).localeCompare(String(b.label || b.id)));
+
+  const pluginCard = document.createElement('div');
+  pluginCard.innerHTML = sectionCard(
+    '插件',
+    `
+      <p class="hint">所有畫面都是插件；停用後側邊欄或設定區塊會消失。重新載入後生效。</p>
+      ${plugins.map(p => `
+        <div class="plugin-row">
+          <div>
+            <b>${esc(p.label || p.id)}</b>
+            <span class="badge">${p.builtin ? '內建' : '第三方'}</span>
+            <span class="badge">v${esc(p.version || '?')}</span>
+            ${p.error ? '<span class="badge warn">載入失敗</span>' : ''}
+            <div class="meta">${esc((p.permissions || []).join(' · ') || '無權限')}</div>
+          </div>
+          <label class="checkbox">
+            <input type="checkbox" data-plugin-toggle="${esc(p.id)}" ${p.enabled ? 'checked' : ''}> 啟用
+          </label>
+        </div>`).join('')}
+    `,
+  );
+  aiBox.appendChild(pluginCard.firstElementChild);
+  aiBox.querySelectorAll('[data-plugin-toggle]').forEach(cb => {
+    cb.onchange = () => {
+      core.setEnabled(cb.dataset.pluginToggle, cb.checked);
+      core.ui.toast('重新載入後生效…');
+      setTimeout(() => location.reload(), 600);
+    };
+  });
+
+  // ---------- AI ----------
   const aiCard = document.createElement('div');
   aiCard.innerHTML = sectionCard(
     'AI 供應商',

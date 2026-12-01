@@ -1772,3 +1772,17 @@ input[type="radio"]:checked { animation: checkPop 0.28s cubic-bezier(0.2, 1.3, 0
 
 /* 確認框保留換行（內容包預覽） */
 .modal-body p { white-space: pre-line; }
+
+
+/* ---------- 設定：插件管理 ---------- */
+.plugin-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.plugin-row .badge { margin-left: 6px; }
+.plugin-row .meta { margin-top: 3px; }

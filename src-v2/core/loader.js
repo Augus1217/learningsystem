@@ -19,16 +19,21 @@ async function pluginList() {
 export async function loadPlugins(core) {
   const loaded = [];
   for (const id of await pluginList()) {
-    if (!core.enabledFor(id)) continue;
     try {
       const mod = await import(`../plugins/${id}/main.js`);
       const m = mod.manifest;
+      const enabled = core.enabledFor(id);
+      // 停用的插件也要讀 manifest，設定頁才列得出來、能重新啟用
+      core.plugins.set(id, { manifest: m, enabled, error: null });
+      if (!enabled) continue;
       if (!core.checkPermissions(id, m.permissions)) continue;
-      core.plugins.set(id, { manifest: m });
       mod.activate(core);
       loaded.push(id);
     } catch (e) {
       console.error(`插件 ${id} 載入失敗：`, e);
+      const prev = core.plugins.get(id);
+      if (prev) prev.error = String(e);
+      else core.plugins.set(id, { manifest: { id, label: id, version: '?', permissions: [] }, enabled: false, error: String(e) });
     }
   }
   core.hooks.emit('plugins.loaded', loaded);
