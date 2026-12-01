@@ -148,28 +148,55 @@ function lagText(lag) {
 
 // ---------- 選單 ----------
 
-function openMenu(anchor, items) {
+function openMenu(anchor, items, point = null) {
   document.querySelectorAll('.ctx-menu').forEach(m => m.remove());
   const menu = document.createElement('div');
   menu.className = 'ctx-menu';
   menu.innerHTML = items.map((it, i) =>
     `<button data-i="${i}" class="${it.danger ? 'danger' : ''}">${esc(it.label)}</button>`).join('');
   document.body.appendChild(menu);
-  const r = anchor.getBoundingClientRect();
   const w = menu.offsetWidth, h = menu.offsetHeight;
-  menu.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
-  menu.style.top = `${Math.max(8, Math.min(r.bottom + 4, innerHeight - h - 8))}px`;
+  const r = point
+    ? { right: point.x, bottom: point.y }
+    : anchor.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(point ? point.x : r.right - w, innerWidth - w - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(point ? point.y : r.bottom + 4, innerHeight - h - 8))}px`;
 
   const close = () => {
     menu.remove();
     document.removeEventListener('click', onDoc, true);
+    document.removeEventListener('keydown', onKey, true);
   };
   const onDoc = e => { if (!menu.contains(e.target)) close(); };
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
   setTimeout(() => document.addEventListener('click', onDoc, true), 0);
+  document.addEventListener('keydown', onKey, true);
   menu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
     const item = items[parseInt(b.dataset.i, 10)];
     close();
     item.onClick();
+  });
+}
+
+/// 右鍵選單；也支援鍵盤 ContextMenu／Shift+F10
+function contextMenu(el, itemsFactory) {
+  const openAt = (x, y) => {
+    const items = itemsFactory();
+    if (items?.length) openMenu(null, items, { x, y });
+  };
+  el.addEventListener('contextmenu', e => {
+    if (e.target.closest('input, textarea, select')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openAt(e.clientX, e.clientY);
+  });
+  el.addEventListener('keydown', e => {
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const r = el.getBoundingClientRect();
+      openAt(r.left + 16, r.bottom - 4);
+    }
   });
 }
 
@@ -211,7 +238,7 @@ function render() {
   root.innerHTML = `
     <header class="view-header">
       <h1>進度</h1>
-      <span class="hint">點科目展開；進度條與格子都可以拖曳排序。</span>
+      <span class="hint">點科目展開；進度條與格子可拖曳排序；右鍵可改名／複製／刪除。</span>
     </header>
     <div class="pg-list">
       ${subjects.map(sub => subjectHtml(core, sub, sub.id === openId)).join('')}
@@ -255,7 +282,6 @@ function subjectHtml(core, sub, open) {
         ${lagging ? `<span class="badge warn">${lagging} 條落後</span>` : ''}
         <span class="pg-subject-actions">
           <button class="btn small" data-subject-add>＋</button>
-          <button class="task-del" data-subject-menu title="更多">⋯</button>
         </span>
       </div>
       ${open ? `<div class="pg-subject-body">${block ? bodyHtml(core, sub, block) : emptyHtml()}</div>` : ''}
@@ -295,9 +321,6 @@ function bodyHtml(core, sub, block) {
         <summary>
           <span class="pg-folder-name">${esc(name)}</span>
           <span class="hint">${items.length} 條</span>
-          <span class="pg-folder-actions">
-            <button class="task-del" data-folder-menu="${esc(name)}" title="更多">⋯</button>
-          </span>
         </summary>
         <div class="pg-folder-body">
           ${items.map(t => trackHtml(core, sub, block, t)).join('')
@@ -330,11 +353,7 @@ function trackHtml(core, sub, block, t, opts = {}) {
       <div class="pg-bar"><div style="width:${s.pct}%"></div></div>
       <span class="pg-count">${s.done}/${s.total}</span>
     </div>
-    <div class="pg-tools">
-      ${linkText ? `<span class="pg-link">${esc(linkText)}</span>` : ''}
-      <span class="pg-tools-spacer"></span>
-      <button class="task-del" data-track-menu="${esc(t.id)}" title="更多">⋯</button>
-    </div>
+    ${linkText ? `<div class="pg-tools"><span class="pg-link">${esc(linkText)}</span></div>` : ''}
     ${lag ? `<p class="pg-lag">${esc(lagText(lag))}</p>` : ''}`;
 
   const cells = cellsHtml(t);
@@ -344,12 +363,11 @@ function trackHtml(core, sub, block, t, opts = {}) {
       ${t.children.map(child => {
         const cs = stats(child);
         return `
-          <details class="pg-sub">
+          <details class="pg-sub" data-track-id="${esc(child.id)}">
             <summary>
               <span class="pg-sub-name">${esc(child.name)}</span>
               <div class="pg-bar"><div style="width:${cs.pct}%"></div></div>
               <span class="pg-count">${cs.done}/${cs.total}</span>
-              <button class="task-del" data-track-menu="${esc(child.id)}" title="更多">⋯</button>
             </summary>
             ${cellsHtml(child)}
           </details>`;
@@ -368,9 +386,8 @@ function trackHtml(core, sub, block, t, opts = {}) {
 function cellHtml(c, trackId) {
   return `
     <button class="pgcell ${c.done ? 'done' : ''}" data-cell="${esc(c.id)}" data-track="${esc(trackId)}"
-            draggable="true" title="點一下勾選；拖曳可排序">
+            draggable="true" title="點一下勾選；拖曳排序；右鍵選單">
       <span class="pg-label">${c.done ? '✓ ' : ''}${esc(c.label)}</span>
-      <span class="pg-more" data-cell-menu="${esc(c.id)}" data-track="${esc(trackId)}" title="更多">⋯</span>
     </button>`;
 }
 
@@ -402,13 +419,16 @@ function bind(root, core) {
     ]);
   });
 
-  root.querySelectorAll('[data-subject-menu]').forEach(btn => btn.onclick = () => {
-    const subj = btn.closest('[data-subject]').dataset.subject;
-    const sub = data.subjects.find(s => s.id === subj);
-    openMenu(btn, [
-      { label: '重新命名科目', onClick: () => renameSubject(core, sub) },
-      { label: '刪除科目', danger: true, onClick: () => deleteSubject(core, sub) },
-    ]);
+  root.querySelectorAll('.pg-subject-head').forEach(head => {
+    const subj = head.closest('[data-subject]').dataset.subject;
+    contextMenu(head, () => {
+      const sub = data.subjects.find(s => s.id === subj);
+      if (!sub) return [];
+      return [
+        { label: '重新命名科目', onClick: () => renameSubject(core, sub) },
+        { label: '刪除科目', danger: true, onClick: () => deleteSubject(core, sub) },
+      ];
+    });
   });
 
   root.querySelectorAll('[data-default-tracks]').forEach(btn => btn.onclick = async () => {
@@ -430,12 +450,10 @@ function bind(root, core) {
     addFolder(core, subj);
   });
 
-  root.querySelectorAll('[data-folder-menu]').forEach(btn => btn.onclick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const subj = btn.closest('[data-subject]').dataset.subject;
-    const name = btn.dataset.folderMenu;
-    openMenu(btn, [
+  root.querySelectorAll('.pg-folder > summary').forEach(summary => {
+    const subj = summary.closest('[data-subject]').dataset.subject;
+    const name = summary.closest('.pg-folder')?.dataset.dropFolder || '';
+    contextMenu(summary, () => [
       { label: '新增進度條到這裡', onClick: () => addTrack(core, subj, name) },
       { label: '複製資料夾（不含內容）', onClick: () => copyFolder(core, subj, name) },
       { label: '重新命名資料夾', onClick: () => renameFolder(core, subj, name) },
@@ -443,14 +461,10 @@ function bind(root, core) {
     ]);
   });
 
-  root.querySelectorAll('[data-track-menu]').forEach(btn => btn.onclick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const subj = btn.closest('[data-subject]').dataset.subject;
-    const id = btn.dataset.trackMenu;
+  const trackMenuItems = (subj, id) => {
     const block = blockFor(core, subj);
     const found = findTrack(block, id);
-    if (!found) return;
+    if (!found) return [];
     const isChild = !!found.parent;
     const t = found.track;
     const items = [
@@ -460,13 +474,28 @@ function bind(root, core) {
     ];
     if (!isChild) items.push({ label: '新增子進度', onClick: () => addSub(core, subj, id) });
     if (isChild) items.push({ label: '移到上層', onClick: () => liftChild(core, subj, id) });
+    if (!isChild && t.folder
+        && block.tracks.filter(x => x.folder === t.folder).length === 1) {
+      items.push({ label: '重新命名資料夾', onClick: () => renameFolder(core, subj, t.folder) });
+      items.push({ label: '刪除資料夾', danger: true, onClick: () => deleteFolder(core, subj, t.folder) });
+    }
     items.push({ label: '刪除', danger: true, onClick: () => deleteTrack(core, subj, id) });
-    openMenu(btn, items);
+    return items;
+  };
+
+  root.querySelectorAll('.pg-track').forEach(trackEl => {
+    const subj = trackEl.closest('[data-subject]').dataset.subject;
+    const id = trackEl.dataset.trackId;
+    contextMenu(trackEl, () => trackMenuItems(subj, id));
+  });
+  root.querySelectorAll('.pg-sub[data-track-id] > summary').forEach(summary => {
+    const subj = summary.closest('[data-subject]').dataset.subject;
+    const id = summary.closest('.pg-sub').dataset.trackId;
+    contextMenu(summary, () => trackMenuItems(subj, id));
   });
 
   // 格子勾選
   root.querySelectorAll('[data-cell]').forEach(btn => btn.onclick = async (e) => {
-    if (e.target.closest('[data-cell-menu]')) return;
     const subj = btn.closest('[data-subject]').dataset.subject;
     const block = blockFor(core, subj);
     const found = findTrack(block, btn.dataset.track);
@@ -479,25 +508,27 @@ function bind(root, core) {
     render();
   });
 
-  root.querySelectorAll('[data-cell-menu]').forEach(btn => btn.onclick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+  root.querySelectorAll('[data-cell]').forEach(btn => {
     const subj = btn.closest('[data-subject]').dataset.subject;
-    const block = blockFor(core, subj);
-    const found = findTrack(block, btn.dataset.track);
-    if (!found) return;
-    const cells = found.track.cells || [];
-    const idx = cells.findIndex(c => c.id === btn.dataset.cellMenu);
-    if (idx < 0) return;
-    const cell = cells[idx];
-    const items = [
-      { label: '重新命名', onClick: () => renameCell(core, subj, found.track.id, cell.id) },
-      { label: '複製', onClick: () => copyCell(core, subj, found.track.id, cell.id) },
-    ];
-    if (idx > 0) items.push({ label: '上移', onClick: () => moveCell(core, subj, found.track.id, cell.id, -1) });
-    if (idx < cells.length - 1) items.push({ label: '下移', onClick: () => moveCell(core, subj, found.track.id, cell.id, 1) });
-    items.push({ label: '刪除', danger: true, onClick: () => deleteCell(core, subj, found.track.id, cell.id) });
-    openMenu(btn, items);
+    const trackId = btn.dataset.track;
+    const cellId = btn.dataset.cell;
+    contextMenu(btn, () => {
+      const block = blockFor(core, subj);
+      const found = findTrack(block, trackId);
+      if (!found) return [];
+      const cells = found.track.cells || [];
+      const idx = cells.findIndex(c => c.id === cellId);
+      if (idx < 0) return [];
+      const cell = cells[idx];
+      const items = [
+        { label: '重新命名', onClick: () => renameCell(core, subj, trackId, cell.id) },
+        { label: '複製', onClick: () => copyCell(core, subj, trackId, cell.id) },
+      ];
+      if (idx > 0) items.push({ label: '上移', onClick: () => moveCell(core, subj, trackId, cell.id, -1) });
+      if (idx < cells.length - 1) items.push({ label: '下移', onClick: () => moveCell(core, subj, trackId, cell.id, 1) });
+      items.push({ label: '刪除', danger: true, onClick: () => deleteCell(core, subj, trackId, cell.id) });
+      return items;
+    });
   });
 
   // 新增格子：Enter；支援多行、逗號、頓號
