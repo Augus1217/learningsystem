@@ -11,8 +11,14 @@ export function registerMarketplace(core) {
   core.registerView('plugins', { mount: root => render(root, core) });
 }
 
-function defaultRegistryUrl() {
+const GITHUB_REGISTRY = 'https://raw.githubusercontent.com/Augus1217/learningsystem-plugins/main/registry.json';
+
+function localRegistryUrl() {
   return new URL('./marketplace/registry.json', document.baseURI).href;
+}
+
+function defaultRegistryUrl() {
+  return GITHUB_REGISTRY;
 }
 
 async function render(root, core) {
@@ -49,7 +55,7 @@ async function render(root, core) {
           <input type="text" data-registry value="${esc(registryUrl)}" placeholder="registry.json URL">
           <button class="btn" data-refresh>重新整理</button>
         </div>
-        <p class="hint">預設讀本機 registry；也可以貼 GitHub raw 的 registry.json。</p>
+        <p class="hint">預設讀 GitHub registry；讀不到時用 App 內建的本機備援。也可以貼其他 raw URL。</p>
         <div data-market-list><p class="hint">載入中…</p></div>
       </div>
     </div>`;
@@ -64,14 +70,25 @@ async function render(root, core) {
     core.storage('market').set('registry', url);
     list.innerHTML = '<p class="hint">載入中…</p>';
     try {
-      const res = await fetch(url, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      let usedUrl = url;
+      let res;
+      try {
+        res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      } catch (e) {
+        if (url !== GITHUB_REGISTRY) throw e;
+        usedUrl = localRegistryUrl();
+        res = await fetch(usedUrl, { cache: 'no-store' });
+        if (!res.ok) throw e;
+        input.value = usedUrl;
+        core.storage('market').set('registry', usedUrl);
+      }
       const reg = await res.json();
       const plugins = Array.isArray(reg.plugins) ? reg.plugins : [];
       list.innerHTML = plugins.length
         ? `<div class="market-grid">${plugins.map(p => marketCard(p, core)).join('')}</div>`
         : '<p class="hint">這個 registry 沒有插件。</p>';
-      bindInstall(root, core, plugins, url);
+      bindInstall(root, core, plugins, usedUrl);
     } catch (e) {
       list.innerHTML = `<p class="hint">讀取 registry 失敗：${esc(e.message || e)}</p>`;
     }
