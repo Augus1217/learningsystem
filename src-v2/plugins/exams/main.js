@@ -2,6 +2,8 @@
 
 const GRADE_OPTIONS = ['國一', '國二', '國三', '高一', '高二', '高三'];
 
+const TODAY_ICON = '<svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>';
+
 export const manifest = {
   id: 'exams',
   label: '考試',
@@ -99,7 +101,7 @@ function compactText(info) {
   return `${info.name} ${info.days} 天`;
 }
 
-// ---------- 頂部細條 ----------
+// ---------- 頂部細條（只顯示倒數，點一下回今天） ----------
 
 function mountTopbar(el, core) {
   const render = () => {
@@ -115,47 +117,136 @@ function mountTopbar(el, core) {
     if (!parts.length) parts.push('設定年級與段考日期後，這裡會顯示倒數');
 
     el.innerHTML = `
-      <button class="topbar-bar" id="topbar-toggle">
+      <button class="topbar-bar" data-today-bar>
         <span class="topbar-parts">${parts.join('<span class="topbar-dot">·</span>')}</span>
-        <span class="topbar-caret">▾</span>
-      </button>
-      <div class="topbar-detail" hidden>
-        <div class="countdown-card exam">
-          <div class="countdown-label">下一次段考</div>
-          <div class="countdown-name">${esc(exam.name || '（未命名）')}</div>
-          ${exam.status === 'upcoming'
-            ? `<div class="countdown-number">${exam.days}<span>天</span></div>`
-            : exam.status === 'ongoing'
-              ? `<div class="countdown-ongoing">考試中<span>第 ${exam.dayNo} / ${exam.total} 天</span></div>`
-              : `<div class="countdown-past">已結束</div>`}
-          <div class="countdown-dates">${esc(exam.dates.join(' ~ '))}</div>
-        </div>
-        ${bigInfo ? `
-        <div class="countdown-card big">
-          <div class="countdown-label">${esc(big?.kind === '學測' ? '學測' : '會考')}${big?.estimated ? '（預估）' : ''}</div>
-          <div class="countdown-name">${esc(bigInfo.name)}</div>
-          ${bigInfo.status === 'upcoming'
-            ? `<div class="countdown-number">${bigInfo.days}<span>天</span></div>`
-            : bigInfo.status === 'ongoing'
-              ? `<div class="countdown-ongoing">考試中</div>`
-              : `<div class="countdown-past">已結束</div>`}
-          <div class="countdown-dates">${esc(bigInfo.dates.join(' ~ '))}</div>
-        </div>` : `
-        <div class="countdown-card big">
-          <div class="countdown-label">會考／學測</div>
-          <div class="countdown-unset">設定年級後顯示</div>
-        </div>`}
-      </div>`;
-
-    const btn = el.querySelector('#topbar-toggle');
-    const detail = el.querySelector('.topbar-detail');
-    btn.onclick = () => { detail.hidden = !detail.hidden; btn.querySelector('.topbar-caret').textContent = detail.hidden ? '▾' : '▴'; };
-    el.querySelectorAll('[data-goto-settings]').forEach(b => b.onclick = () => core.switchView('settings'));
+        <span class="topbar-caret">今天 ›</span>
+      </button>`;
+    el.querySelector('[data-today-bar]').onclick = () => core.switchView('today');
   };
   render();
   core.hooks.on('data.changed', render);
   core.hooks.on('profile.changed', render);
   core.hooks.on('ai.changed', render);
+}
+
+// ---------- 今天（首頁） ----------
+
+const WEEKDAY_SHORT = ['日', '一', '二', '三', '四', '五', '六'];
+
+function formatDateRange(dates) {
+  const list = (dates || []).filter(Boolean).sort();
+  if (!list.length) return '';
+  if (list.length === 1) return list[0];
+  return `${list[0]} – ${list[list.length - 1]}`;
+}
+
+function countdownCardHtml(label, info, kind, estimated, action) {
+  const name = esc(info.name || '');
+  const dates = formatDateRange(info.dates) + (estimated && info.dates.length ? ' · 預估' : '');
+  let main = '';
+  if (info.status === 'unset') main = '<div class="countdown-unset">尚未設定</div>';
+  else if (info.status === 'no-grade') main = '<div class="countdown-unset">選年級後顯示</div>';
+  else if (info.status === 'past') main = '<div class="countdown-past">已結束</div>';
+  else if (info.status === 'ongoing') {
+    main = `<div class="countdown-ongoing">考試中<span>第 ${info.dayNo} / ${info.total} 天</span></div>`;
+  } else {
+    main = `<div class="countdown-number">${info.days}<span>天</span></div>`;
+  }
+  const needSetup = info.status === 'unset' || info.status === 'past' || info.status === 'no-grade';
+  const setupLabel = info.status === 'no-grade'
+    ? '設定年級'
+    : action === 'next-exam' ? '設定下一次段考' : '設定日期';
+  const actionAttr = action === 'next-exam' ? 'data-next-exam' : 'data-goto-settings';
+  return `
+    <div class="countdown-card ${kind}">
+      <div class="countdown-label">${esc(label)}</div>
+      <div class="countdown-name">${name || '（未命名）'}</div>
+      ${main}
+      <div class="countdown-dates">${esc(dates) || ' '}</div>
+      ${needSetup ? `<button class="btn small" ${actionAttr}>${setupLabel}</button>` : ''}
+    </div>`;
+}
+
+function mountToday(root, core) {
+  const render = () => {
+    const p = profile(core);
+    const today = localDateStr();
+    const dow = new Date(today + 'T00:00:00').getDay();
+    const exam = examInfo(p.next_exam_name || '下一次段考', p.next_exam_dates);
+    const bigResolved = resolveBig(p);
+    const big = bigResolved
+      ? examInfo(bigResolved.name, bigResolved.dates)
+      : { name: '', dates: [], status: 'no-grade', days: null, total: 0 };
+    const bigLabel = bigResolved
+      ? (bigResolved.kind === '學測' ? '學測' : '會考')
+      : '會考／學測';
+    const bigEstimated = !!bigResolved?.estimated;
+
+    const qs = (core.state.data.questions || []).filter(q => q.kind !== 'note' && !q.retired);
+    const due = qs.filter(q => !q.next_review_at || q.next_review_at <= today);
+    const entry = (core.state.data.diary_entries || []).find(e => e.date === today);
+    const tasks = entry?.tasks || [];
+    const done = tasks.filter(t => t.done).length;
+
+    root.innerHTML = `
+      <header class="view-header">
+        <h1>今天</h1>
+        <span class="hint">${today} 週${WEEKDAY_SHORT[dow]}</span>
+      </header>
+      <div class="countdown-banner">
+        ${countdownCardHtml('下一次段考', exam, 'exam', false, 'next-exam')}
+        ${countdownCardHtml(bigLabel, big, 'big', bigEstimated, 'settings')}
+      </div>
+      <div class="today-grid">
+        <div class="card today-card">
+          <div class="card-top"><h3>今天到期</h3></div>
+          <div class="card-body">
+            <p class="today-big">${due.length}</p>
+            <p class="meta">題該複習${qs.length ? `（全部 ${qs.length} 題錯題）` : ''}</p>
+            <div class="row-actions">
+              <button class="btn primary" data-start-review ${due.length ? '' : 'disabled'}>開始複習</button>
+            </div>
+          </div>
+        </div>
+        <div class="card today-card">
+          <div class="card-top"><h3>今天要讀的</h3></div>
+          <div class="card-body">
+            <p class="today-big">${done}/${tasks.length}</p>
+            <p class="meta">任務完成</p>
+            <div class="row-actions">
+              <button class="btn" data-calendar>去行事曆</button>
+            </div>
+          </div>
+        </div>
+        <div class="card today-card">
+          <div class="card-top"><h3>快速</h3></div>
+          <div class="card-body">
+            <div class="row-actions">
+              <button class="btn" data-notebook>記事本</button>
+              <button class="btn" data-progress>進度</button>
+            </div>
+            <p class="hint">登記錯題、勾進度，或到行事曆安排時間。</p>
+          </div>
+        </div>
+      </div>`;
+
+    root.querySelector('[data-start-review]').onclick = () => {
+      if (!core.startMode('review')) core.ui.toast('複習插件沒有啟用');
+    };
+    root.querySelector('[data-calendar]').onclick = () => core.switchView('calendar');
+    root.querySelector('[data-notebook]').onclick = () => core.switchView('notebook');
+    root.querySelector('[data-progress]').onclick = () => core.switchView('progress');
+    root.querySelectorAll('[data-goto-settings]').forEach(b => b.onclick = () => core.switchView('settings'));
+    root.querySelectorAll('[data-next-exam]').forEach(b => b.onclick = () => showNextExamModal(core));
+  };
+
+  render();
+  const offs = [
+    core.hooks.on('data.changed', render),
+    core.hooks.on('data.saved', render),
+    core.hooks.on('profile.changed', render),
+  ];
+  return () => offs.forEach(off => off());
 }
 
 // ---------- 個人資料設定區塊 ----------
@@ -485,6 +576,12 @@ async function autoAdvance(core) {
 // ---------- 啟用 ----------
 
 export function activate(core) {
+  let todayCleanup = null;
+  core.registerNav({ id: 'today', label: '今天', icon: TODAY_ICON, view: 'today', order: 0 });
+  core.registerView('today', {
+    mount: (root) => { todayCleanup = mountToday(root, core); },
+    unmount: () => { todayCleanup?.(); todayCleanup = null; },
+  });
   core.registerSlot('topbar', { mount: el => mountTopbar(el, core) });
   core.registerSettingsSection({
     id: 'profile', title: '個人資料', order: 20,

@@ -288,8 +288,10 @@ function switchView(view) {
   if (prev?.unmount) { try { prev.unmount(); } catch (e) { console.error(e); } }
   state.view = view;
   core.storage('shell').set('lastView', view);
-  document.querySelectorAll('#nav-items .nav-item').forEach(b =>
+  document.querySelectorAll('#nav-items .nav-item, #nav-footer .nav-item').forEach(b =>
     b.classList.toggle('active', b.dataset.view === view));
+  const topbar = document.getElementById('slot-topbar');
+  if (topbar) topbar.hidden = view === 'today';
   const root = document.getElementById('view-root');
   if (root) { root.scrollTop = 0; root.innerHTML = ''; }
   const def = registry.views.get(view);
@@ -350,9 +352,7 @@ function renderShell() {
     });
   }
 
-  const last = core.storage('shell').get('lastView');
-  const items_ = items.filter(i => registry.views.has(i.view));
-  switchView(last && registry.views.has(last) ? last : (items_[0]?.view || ''));
+  switchView(registry.views.has('today') ? 'today' : (items[0]?.view || ''));
 }
 
 // ---------- 組裝 ----------
