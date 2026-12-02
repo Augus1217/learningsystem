@@ -94,41 +94,6 @@ function resolveBig(p) {
     kind: auto.name.includes('學測') ? '學測' : '會考' };
 }
 
-function compactText(info) {
-  if (info.status === 'unset') return null;
-  if (info.status === 'ongoing') return `${info.name} 考試中`;
-  if (info.status === 'past') return `${info.name} 已結束`;
-  return `${info.name} ${info.days} 天`;
-}
-
-// ---------- 頂部細條（只顯示倒數，點一下回今天） ----------
-
-function mountTopbar(el, core) {
-  const render = () => {
-    const p = profile(core);
-    const exam = examInfo(p.next_exam_name || '下一次段考', p.next_exam_dates);
-    const big = resolveBig(p);
-    const bigInfo = big ? examInfo(big.name, big.dates) : null;
-    const parts = [];
-    const examText = compactText(exam);
-    if (examText) parts.push(esc(examText));
-    const bigText = bigInfo ? compactText(bigInfo) : null;
-    if (bigText) parts.push(esc(bigText) + (big?.estimated ? '（預估）' : ''));
-    if (!parts.length) parts.push('設定年級與段考日期後，這裡會顯示倒數');
-
-    el.innerHTML = `
-      <button class="topbar-bar" data-today-bar>
-        <span class="topbar-parts">${parts.join('<span class="topbar-dot">·</span>')}</span>
-        <span class="topbar-caret">今天 ›</span>
-      </button>`;
-    el.querySelector('[data-today-bar]').onclick = () => core.switchView('today');
-  };
-  render();
-  core.hooks.on('data.changed', render);
-  core.hooks.on('profile.changed', render);
-  core.hooks.on('ai.changed', render);
-}
-
 // ---------- 今天（首頁） ----------
 
 const WEEKDAY_SHORT = ['日', '一', '二', '三', '四', '五', '六'];
@@ -582,7 +547,6 @@ export function activate(core) {
     mount: (root) => { todayCleanup = mountToday(root, core); },
     unmount: () => { todayCleanup?.(); todayCleanup = null; },
   });
-  core.registerSlot('topbar', { mount: el => mountTopbar(el, core) });
   core.registerSettingsSection({
     id: 'profile', title: '個人資料', order: 20,
     mount: (el) => mountProfileSection(el, core),

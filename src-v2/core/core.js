@@ -290,8 +290,6 @@ function switchView(view) {
   core.storage('shell').set('lastView', view);
   document.querySelectorAll('#nav-items .nav-item, #nav-footer .nav-item').forEach(b =>
     b.classList.toggle('active', b.dataset.view === view));
-  const topbar = document.getElementById('slot-topbar');
-  if (topbar) topbar.hidden = view === 'today';
   const root = document.getElementById('view-root');
   if (root) { root.scrollTop = 0; root.innerHTML = ''; }
   const def = registry.views.get(view);
